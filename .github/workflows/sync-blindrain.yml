@@ -1,0 +1,75 @@
+name: Sync blindrain upstream
+
+on:
+  schedule:
+    - cron: '43 10 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+  statuses: read
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'PercFab/PercFab_PVE-VDIClient' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FORK: ${{ github.repository }}
+      UPSTREAM: blindrain/PVE-VDIClient
+      BRANCH: main
+    steps:
+      - name: Open or merge the upstream pull request
+        shell: bash
+        run: |
+          set -euo pipefail
+          owner="${UPSTREAM%%/*}"
+          head="$owner:$BRANCH"
+          ahead=$(gh api "repos/$FORK/compare/$BRANCH...$head" --jq '.ahead_by')
+          if [[ "$ahead" == 0 ]]; then
+            echo 'Already contains the upstream branch.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          pr=$(gh api --method GET "repos/$FORK/pulls" -f state=open -f base="$BRANCH" -f head="$head" --jq '.[0].number // empty')
+          if [[ -z "$pr" ]]; then
+            url=$(gh api --method POST "repos/$FORK/pulls" -f base="$BRANCH" -f head="$head" \
+              -f title="Sync upstream $UPSTREAM:$BRANCH" \
+              -f body='Merge upstream history into this fork while preserving fork commits. The scheduled workflow merges this PR after GitHub reports it clean and applicable checks pass. Conflicts and workflow changes require manual review.' \
+              -F maintainer_can_modify=false --jq '.html_url')
+            echo "Opened $url" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          details=$(gh pr view "$pr" --repo "$FORK" --json url,headRefOid,mergeStateStatus,statusCheckRollup)
+          state=$(jq -r '.mergeStateStatus' <<< "$details")
+          url=$(jq -r '.url' <<< "$details")
+          if [[ "$state" == DIRTY ]]; then
+            echo "::warning::Upstream synchronization has merge conflicts. Review $url"
+            echo "Merge conflicts require manual resolution in $url." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if [[ "$state" != CLEAN ]]; then
+            echo "Waiting for GitHub to mark $url clean (current state: $state)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if ! jq -e 'all(.statusCheckRollup[]; if .__typename == "CheckRun" then .status == "COMPLETED" and (.conclusion | IN("SUCCESS", "NEUTRAL", "SKIPPED")) else .state == "SUCCESS" end)' <<< "$details" >/dev/null; then
+            echo "Waiting for checks to pass on $url." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          paths=$(gh api --paginate "repos/$FORK/pulls/$pr/files" --jq '.[] | .filename, (.previous_filename // empty)')
+          if grep -Eq '^[.]github/workflows/' <<< "$paths"; then
+            echo "Workflow changes require manual review in $url." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          sha=$(jq -r '.headRefOid' <<< "$details")
+          gh pr merge "$pr" --repo "$FORK" --merge --match-head-commit "$sha"
+          echo "Merged $url with its upstream history." >> "$GITHUB_STEP_SUMMARY"
