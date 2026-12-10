@@ -68,11 +68,15 @@ You **MUST** install virt-viewer prior to using PVE VDI client, you may download
 
 Please visit the [releases](https://github.com/PercFab/PercFab_PVE-VDIClient/releases) section to download a prebuilt MSI package
 
-If you need to customize the installation, such as to sign the executable and MSI, you may download and install the [WIX toolset](https://wixtoolset.org/releases/) and use the build_vdiclient.bat file to build a new MSI.
+If you need to customize the installation, such as to sign the executable and MSI, you may download and install the [legacy WIX 3.14 toolset](https://github.com/wixtoolset/wix3/releases) and use the build_vdiclient.bat file to build a new MSI.
 
-you will need to download the latest 3.12 python release, and run the following commands to install the necessary packages:
+you will need to download the latest Python 3.14 release, and run the following commands to install the necessary packages:
 
     requirements.bat
+
+After installing requirements make any changes you need and run the MSI build script:
+
+    build_vdiclient.bat
 
 ## Linux Installation
 
@@ -109,7 +113,7 @@ Run the following commands if you wish to build a binary on a Debian/Ubuntu Linu
     chmod +x requirements.sh
     ./requirements.sh
     sudo pip3 install pyinstaller --break-system-packages
-    pyinstaller --onefile --noconsole --noconfirm --hidden-import proxmoxer.backends --hidden-import proxmoxer.backends.https --hidden-import proxmoxer.backends.https.AuthenticationError --hidden-import proxmoxer.core --hidden-import proxmoxer.core.ResourceException --hidden-import subprocess.TimeoutExpired --hidden-import subprocess.CalledProcessError --hidden-import requests.exceptions --hidden-import requests.exceptions.ReadTimeout --hidden-import requests.exceptions.ConnectTimeout --hidden-import requests.exceptions.ConnectionError vdiclient.py
+    pyinstaller --onefile --noconsole --noconfirm --hidden-import proxmoxer.backends --hidden-import proxmoxer.backends.https --hidden-import proxmoxer.backends.https.AuthenticationError --hidden-import proxmoxer.core --hidden-import proxmoxer.core.ResourceException --hidden-import subprocess.TimeoutExpired --hidden-import subprocess.CalledProcessError --hidden-import requests.exceptions --hidden-import requests.exceptions.ReadTimeout --hidden-import requests.exceptions.ConnectTimeout --hidden-import requests.exceptions.RequestException vdiclient.py
 	sudo cp dist/vdiclient /usr/local/bin
     sudo chmod +x /usr/local/bin/vdiclient
 
