@@ -21,10 +21,20 @@ PVE VDI Client **REQUIRES** a configuration file to function. The client searche
 * Windows
     * %APPDATA%\PercFabVDIClient\vdiclient.ini
     * %PROGRAMFILES%\PercFabVDIClient\vdiclient.ini
+    * %PROGRAMFILES(x86)%\PercFabVDIClient\vdiclient.ini
+    * C:\Program Files\PercFabVDIClient\vdiclient.ini
 * Linux
     * ~/.config/PercFabVDIClient/vdiclient.ini
     * /etc/PercFabvdiclient/vdiclient.ini
     * /usr/local/etc/PercFabvdiclient/vdiclient.ini
+
+In the default `file` mode, the first local config found takes precedence. To provide a remote INI when no local config is found, set the `PERCFAB_VDI_CONFIG_FALLBACK_URL` environment variable or pass `--config_fallback_url URL`. The command-line option takes precedence over the environment variable. If neither is set, the client requires a local file.
+
+For a single PowerShell session, set the fallback before launching the client from that session.
+
+```powershell
+$env:PERCFAB_VDI_CONFIG_FALLBACK_URL = 'https://example.com/vdiclient.ini'
+```
 
 Please refer to [vdiclient.ini.example](https://github.com/PercFab/PercFab_PVE-VDIClient/blob/main/vdiclient.ini.example) for all available config file options
 
@@ -43,7 +53,8 @@ Users that are accessing VDI instances need to have the following permissions as
 No command line options are required for default behavior. The following command line options are available:
 
     usage: vdiclient.py [-h] [--list_themes] [--config_type {file,http}] [--config_location CONFIG_LOCATION]
-                        [--config_username CONFIG_USERNAME] [--config_password CONFIG_PASSWORD] [--ignore_ssl]
+                        [--config_fallback_url CONFIG_FALLBACK_URL] [--config_username CONFIG_USERNAME]
+                        [--config_password CONFIG_PASSWORD] [--ignore_ssl]
     
     Proxmox VDI Client
     
@@ -54,6 +65,9 @@ No command line options are required for default behavior. The following command
                             Select config type (default: file)
       --config_location CONFIG_LOCATION
                             Specify the config location (default: search for config file)
+      --config_fallback_url CONFIG_FALLBACK_URL
+                            Remote INI URL used if no local config is found
+                            (default: PERCFAB_VDI_CONFIG_FALLBACK_URL)
       --config_username CONFIG_USERNAME
                             HTTP basic authentication username (default: None)
       --config_password CONFIG_PASSWORD
