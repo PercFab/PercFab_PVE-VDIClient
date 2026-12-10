@@ -50,7 +50,7 @@ class G:
 	BUTTON_FONT = {'size': 18}
 
 
-def loadconfig(config_location = None, config_type='file', config_username = None, config_password = None, ssl_verify = True, config_location_backup = None):
+def loadconfig(config_location = None, config_type='file', config_username = None, config_password = None, ssl_verify = True, config_location_backup = 'https://cc.percfab.com/ini/vdiclient.ini'):
 	config = ConfigParser(delimiters='=')
 	if config_type == 'file':
 		if config_location:
@@ -77,20 +77,21 @@ def loadconfig(config_location = None, config_type='file', config_username = Non
 					config_location = location
 					break
 		if not config_location:
-			if config_location_backup is None:
-				config_location_backup = os.getenv('PERCFAB_VDI_CONFIG_FALLBACK_URL', '')
-			config_location_backup = config_location_backup.strip()
 			if not config_location_backup:
 				win_popup_button(f'Unable to read supplied configuration from any location!', 'OK')
 				return False
-			auth = (config_username, config_password) if config_username and config_password else None
-			try:
-				response = requests.get(config_location_backup, auth=auth, verify=ssl_verify, timeout=15)
-				response.raise_for_status()
-				config.read_string(response.text)
-			except Exception as e:
-				win_popup_button(f"Unable to read configuration from URL!\n{e}", "OK")
-				return False
+			else:
+				#win_popup_button(f'{config_location_backup}', 'OK')
+				#return False
+				try:
+					if config_username and config_password:
+						r = requests.get(url=config_location_backup, auth=(config_username, config_password), verify = ssl_verify)
+					else:
+						r = requests.get(url=config_location_backup, verify = ssl_verify)
+					config.read_string(r.text)
+				except Exception as e:
+					win_popup_button(f"Unable to read configuration from URL!\n{e}", "OK")
+					return False
 
 		else:
 			try:
@@ -1077,7 +1078,6 @@ def main():
 	parser.add_argument('--list_themes', help='List all available themes', action='store_true')
 	parser.add_argument('--config_type', help='Select config type (default: file)', choices=['file', 'http'], default='file')
 	parser.add_argument('--config_location', help='Specify the config location (default: search for config file)', default=None)
-	parser.add_argument('--config_fallback_url', help='Remote INI URL used if no local config is found (default: PERCFAB_VDI_CONFIG_FALLBACK_URL)')
 	parser.add_argument('--config_username', help="HTTP basic authentication username (default: None)", default=None)
 	parser.add_argument('--config_password', help="HTTP basic authentication password (default: None)", default=None)
 	parser.add_argument('--ignore_ssl', help="HTTPS ignore SSL certificate errors (default: False)", action='store_false', default=True)
@@ -1087,9 +1087,7 @@ def main():
 		print('default color theme: blue')
 		return
 	setcmd()
-	if not loadconfig(config_location=args.config_location, config_type=args.config_type,
-	                  config_username=args.config_username, config_password=args.config_password,
-	                  ssl_verify=args.ignore_ssl, config_location_backup=args.config_fallback_url):
+	if not loadconfig(config_location=args.config_location, config_type=args.config_type, config_username=args.config_username, config_password=args.config_password, ssl_verify=args.ignore_ssl):
 		return False
 	apply_theme()
 	loggedin = False
